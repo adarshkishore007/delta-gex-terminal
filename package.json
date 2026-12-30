@@ -1,0 +1,28 @@
+{
+  "name": "delta-gex-terminal",
+  "version": "1.0.0",
+  "description": "Live BTC, ETH & XAUT Gamma Exposure (GEX), Orderflow, Absorption & 1-Year Backtest Terminal powered by Delta Exchange India public API",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "lightweight-charts": "^5.4.0",
+    "lucide-react": "latest",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "latest",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "latest",
+    "tailwindcss": "latest",
+    "typescript": "latest",
+    "vite": "^8.4.6"
+  }
+}

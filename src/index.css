@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle institutional grid background */
+.terminal-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.terminal-grid-gold {
+  background-image:
+    linear-gradient(to right, rgba(229, 184, 75, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 184, 75, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.terminal-grid-eth {
+  background-image:
+    radial-gradient(rgba(98, 126, 234, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Custom slim scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.35);
+}
+
+/* Smooth glass card sheen */
+.desk-card {
+  background: rgba(15, 20, 28, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.11);
+  backdrop-filter: blur(12px);
+}
+
+.desk-card-eth {
+  background: rgba(12, 16, 30, 0.8);
+  border: 1px solid rgba(98, 126, 234, 0.16);
+  backdrop-filter: blur(14px);
+}
+
+.desk-card-xaut {
+  background: rgba(18, 15, 11, 0.82);
+  border: 1px solid rgba(229, 184, 75, 0.17);
+  backdrop-filter: blur(14px);
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.animate-pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
