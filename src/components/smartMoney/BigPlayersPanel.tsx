@@ -1,16 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Info, Layers, Shield, Waves } from 'lucide-react';
-import type {
-  BigPlayerAlignment,
-  BigPlayersReport,
-  BigPlayerStance,
+import {
+  Activity,
+  ArrowRight,
+  BookmarkPlus,
+  CheckCircle2,
+  Info,
+  Layers,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  Target,
+  Waves,
+} from 'lucide-react';
+import {
+  buildBigPlayerTradePicks,
+  type BigPlayerAlignment,
+  type BigPlayersReport,
+  type BigPlayerStance,
 } from '../../lib/bigPlayersEngine';
-import type { SideBias } from '../../lib/smartMoneyEngine';
+import type {
+  FuturesTradeIdea,
+  SideBias,
+  SmartMoneySnapshot,
+} from '../../lib/smartMoneyEngine';
+import type { LiveOptionsTrade } from '../../lib/optionsPredictions';
 
 interface BigPlayersPanelProps {
   report: BigPlayersReport | null;
   loading: boolean;
   asset: string;
+  snapshot: SmartMoneySnapshot;
+  optionsTrades: LiveOptionsTrade[];
+  loggedIds?: Set<string>;
+  onLogOptions?: (trade: LiveOptionsTrade) => void;
+  onLogFutures?: (idea: FuturesTradeIdea) => void;
+  onOpenOptionsTab?: () => void;
 }
 
 const fmtCompact = (v: number, sign = false) => {
@@ -48,9 +72,21 @@ export const BigPlayersPanel: React.FC<BigPlayersPanelProps> = ({
   report,
   loading,
   asset,
+  snapshot,
+  optionsTrades,
+  loggedIds,
+  onLogOptions,
+  onLogFutures,
+  onOpenOptionsTab,
 }) => {
   const [optFilter, setOptFilter] = useState<'ALL' | 'call' | 'put'>('ALL');
   const [tapeFilter, setTapeFilter] = useState<'ALL' | 'WHALE' | 'BUY' | 'SELL'>('ALL');
+  const [loggedFutId, setLoggedFutId] = useState<string | null>(null);
+
+  const tradePicks = useMemo(
+    () => (report ? buildBigPlayerTradePicks(report, snapshot, optionsTrades) : null),
+    [report, snapshot, optionsTrades]
+  );
 
   const filteredOpts = useMemo(() => {
     if (!report) return [];
@@ -133,6 +169,262 @@ export const BigPlayersPanel: React.FC<BigPlayersPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Best Option & Futures Trades Right Now (Big-Player Flow) */}
+      {tradePicks && (
+        <div className="desk-card rounded-2xl border border-amber-500/25 bg-gradient-to-b from-amber-500/[0.04] to-transparent p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                <Sparkles className="h-3.5 w-3.5" />
+                Best Option &amp; Futures Trades Right Now (Big-Player Flow)
+              </div>
+              <h3 className="mt-1 font-display text-base font-semibold text-white">
+                {tradePicks.headline}
+              </h3>
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            {tradePicks.rationaleBullets.map((b, i) => (
+              <li
+                key={i}
+                className="flex items-start gap-2 rounded-xl border border-white/5 bg-[#090d14]/75 px-3 py-2 text-xs text-slate-300"
+              >
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Best Options Pick */}
+            {tradePicks.bestOptionsPick?.trade && (() => {
+              const bp = tradePicks.bestOptionsPick;
+              const t = bp.trade!;
+              const isCredit = t.netCreditUsd >= 0;
+              const isLogged = loggedIds?.has(t.id) ?? false;
+              return (
+                <div className="flex flex-col rounded-2xl border border-cyan-500/25 bg-[#090d14]/85 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-md border border-cyan-500/35 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-200">
+                      Best Options Trade
+                    </span>
+                    <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                      {bp.alignmentTag}
+                    </span>
+                  </div>
+
+                  <h4 className="mt-2 font-display text-base font-semibold text-white">
+                    {t.name}
+                  </h4>
+                  <div className="mt-0.5 font-mono-num text-[11px] text-slate-400">
+                    {t.expiry} ({t.dte}d) · POP{' '}
+                    <span className="text-cyan-300">{t.popPct.toFixed(0)}%</span> · Fees ~
+                    <span className="text-amber-300">{fmtCompact(t.estimatedFeesUsd)}</span>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap gap-1 font-mono-num text-[10px]">
+                    {t.legs.map((l, idx) => (
+                      <span
+                        key={idx}
+                        className={`rounded border px-1.5 py-0.5 ${
+                          l.side === 'SELL'
+                            ? 'border-rose-500/25 bg-rose-500/10 text-rose-300'
+                            : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                        }`}
+                      >
+                        {l.side === 'SELL' ? '-' : '+'}
+                        {l.symbol}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2 font-mono-num text-[11px]">
+                    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+                      <div className="text-[10px] text-slate-500">
+                        {isCredit ? 'Credit' : 'Debit'}
+                      </div>
+                      <div className={`font-bold ${isCredit ? 'text-emerald-300' : 'text-amber-300'}`}>
+                        {fmtCompact(t.netCreditUsd, isCredit)}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-2">
+                      <div className="text-[10px] text-emerald-400">TP Target</div>
+                      <div className="font-bold text-emerald-300">{fmtCompact(t.tpUsd, true)}</div>
+                    </div>
+                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.06] p-2">
+                      <div className="text-[10px] text-rose-400">SL Stop</div>
+                      <div className="font-bold text-rose-300">{fmtCompact(t.slUsd, true)}</div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-1.5 text-xs text-slate-300">
+                    <div>
+                      <span className="font-semibold text-white">Why best: </span>
+                      {bp.whyBest}
+                    </div>
+                    <div className="text-[11px] text-cyan-200/90">
+                      <Target className="mr-1 inline h-3 w-3 text-cyan-400" />
+                      <span className="font-semibold">Trigger: </span>
+                      {bp.bigPlayerTrigger}
+                    </div>
+                    <div className="text-[11px] text-rose-300/90">
+                      <ShieldAlert className="mr-1 inline h-3 w-3 text-rose-400" />
+                      <span className="font-semibold">Invalidation: </span>
+                      {bp.invalidation}
+                    </div>
+                  </div>
+
+                  <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3 mt-3">
+                    {onOpenOptionsTab && (
+                      <button
+                        onClick={onOpenOptionsTab}
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+                      >
+                        Full Options Tab
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                    {onLogOptions && (
+                      <button
+                        onClick={() => onLogOptions(t)}
+                        disabled={isLogged}
+                        className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+                          isLogged
+                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                            : 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                        }`}
+                      >
+                        {isLogged ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Logged
+                          </>
+                        ) : (
+                          <>
+                            <BookmarkPlus className="h-3.5 w-3.5" />
+                            Log Prediction
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Best Futures Pick */}
+            {(() => {
+              const fp = tradePicks.bestFuturesPick;
+              const idea = fp.idea;
+              const isLong = idea.direction === 'LONG';
+              const isShort = idea.direction === 'SHORT';
+              const isFutLogged = loggedFutId === idea.id;
+              return (
+                <div className="flex flex-col rounded-2xl border border-emerald-500/25 bg-[#090d14]/85 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        isLong
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : isShort
+                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                          : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                      }`}
+                    >
+                      Best Futures · {idea.direction}
+                    </span>
+                    <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                      {fp.alignmentTag}
+                    </span>
+                  </div>
+
+                  <h4 className="mt-2 font-display text-base font-semibold text-white">
+                    {idea.title}
+                  </h4>
+                  <div className="mt-0.5 font-mono-num text-[11px] text-slate-400">
+                    {idea.timeframe} · R:R{' '}
+                    <span className="text-amber-300">{idea.riskReward}</span> · Conf{' '}
+                    <span className="text-cyan-300">{idea.confidencePct}%</span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 font-mono-num text-[11px] sm:grid-cols-4">
+                    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+                      <div className="text-[10px] text-slate-500">Entry</div>
+                      <div className="font-bold text-slate-100">{idea.entryZone}</div>
+                    </div>
+                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.06] p-2">
+                      <div className="text-[10px] text-rose-400">Stop Loss</div>
+                      <div className="font-bold text-rose-300">
+                        ${idea.stopLoss.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-2">
+                      <div className="text-[10px] text-emerald-400">TP1</div>
+                      <div className="font-bold text-emerald-300">
+                        ${idea.tp1.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-2">
+                      <div className="text-[10px] text-emerald-300">TP2</div>
+                      <div className="font-bold text-emerald-200">
+                        ${idea.tp2.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-1.5 text-xs text-slate-300">
+                    <div>
+                      <span className="font-semibold text-white">Why best: </span>
+                      {fp.whyBest}
+                    </div>
+                    <div className="text-[11px] text-cyan-200/90">
+                      <Target className="mr-1 inline h-3 w-3 text-cyan-400" />
+                      <span className="font-semibold">Trigger: </span>
+                      {fp.bigPlayerTrigger}
+                    </div>
+                    <div className="text-[11px] text-rose-300/90">
+                      <ShieldAlert className="mr-1 inline h-3 w-3 text-rose-400" />
+                      <span className="font-semibold">Invalidation: </span>
+                      {fp.invalidation}
+                    </div>
+                  </div>
+
+                  {onLogFutures && (
+                    <div className="mt-auto flex items-center justify-end gap-2 border-t border-white/10 pt-3 mt-3">
+                      <button
+                        onClick={() => {
+                          onLogFutures(idea);
+                          setLoggedFutId(idea.id);
+                        }}
+                        disabled={isFutLogged}
+                        className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+                          isFutLogged
+                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                            : 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                        }`}
+                      >
+                        {isFutLogged ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Logged
+                          </>
+                        ) : (
+                          <>
+                            <BookmarkPlus className="h-3.5 w-3.5" />
+                            Log Prediction
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* Side-by-Side Summary Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -12,7 +12,13 @@
  */
 
 import type { RawPerpTicker } from '../types';
-import type { SideBias, SmartMoneyAsset, SmartMoneySnapshot } from './smartMoneyEngine';
+import type { LiveOptionsTrade } from './optionsPredictions';
+import type {
+  FuturesTradeIdea,
+  SideBias,
+  SmartMoneyAsset,
+  SmartMoneySnapshot,
+} from './smartMoneyEngine';
 
 export interface BigPlayerOptionPosition {
   symbol: string;
@@ -494,5 +500,198 @@ export async function fetchBigPlayersReport(
     topOptionsPositions,
     futures,
     verdict,
+  };
+}
+
+// ---------- Phase 7: Big-Player Aligned Best Option & Futures Trade Picks ----------
+
+export interface BigPlayerOptionsPick {
+  trade: LiveOptionsTrade | null;
+  alignmentTag: string;
+  whyBest: string;
+  bigPlayerTrigger: string;
+  invalidation: string;
+}
+
+export interface BigPlayerFuturesPick {
+  idea: FuturesTradeIdea;
+  alignmentTag: string;
+  whyBest: string;
+  bigPlayerTrigger: string;
+  invalidation: string;
+}
+
+export interface BigPlayerTradePicks {
+  headline: string;
+  rationaleBullets: string[];
+  bestOptionsPick: BigPlayerOptionsPick | null;
+  bestFuturesPick: BigPlayerFuturesPick;
+}
+
+export function buildBigPlayerTradePicks(
+  report: BigPlayersReport,
+  snapshot: SmartMoneySnapshot,
+  optionsTrades: LiveOptionsTrade[]
+): BigPlayerTradePicks {
+  const cfg = ASSET_CFG[report.asset];
+  const d = cfg.decimals;
+  const s = snapshot.summary;
+  const f = report.futures;
+  const os = report.optionsSummary;
+  const topOpt = report.topOptionsPositions[0];
+  const stance = report.verdict.stance;
+
+  const headline =
+    stance === 'BULLISH'
+      ? `Follow aligned bullish flow: ${biasLabel(os.dominantBias)} + ${f.whaleBuyPct}% whale buys`
+      : stance === 'BEARISH'
+      ? `Respect defensive/bearish flow: ${biasLabel(os.dominantBias)} + ${(100 - f.whaleBuyPct).toFixed(1)}% whale sells`
+      : stance === 'VOLATILITY_BUILD'
+      ? `Play volatility expansion: negative Net GEX (${fmtUsd(s.netGexUsd)})`
+      : stance === 'DIVERGENT'
+      ? `Wait for break of ${fmtPx(s.gammaFlip, d)} — Options & Futures whales disagree`
+      : `Harvest dealer pinning between ${fmtPx(s.putWall, d)} and ${fmtPx(s.callWall, d)}`;
+
+  const rationaleBullets: string[] = [
+    topOpt
+      ? `Dominant options flow is ${biasLabel(os.dominantBias)} (${os.dominantPct}%). #1 position: ${topOpt.symbol} (${fmtUsd(topOpt.oiUsd)} OI) — ${topOpt.betInterpretation}.`
+      : `Options OI totals ${fmtUsd(os.totalOiUsd)} with ${biasLabel(os.dominantBias)} leading at ${os.dominantPct}%.`,
+    `Futures whale tape (${f.totalTradesSampled} prints): ${f.whaleBuyPct}% BUY (${fmtUsd(f.whaleBuyUsd)} vs ${fmtUsd(f.whaleSellUsd)} SELL) | Funding ${f.fundingRatePct >= 0 ? '+' : ''}${f.fundingRatePct.toFixed(4)}%/${f.fundingPeriodHrs}h (${f.fundingCrowding.replace('_', ' ')}).`,
+    `Key structure: Put Wall ${fmtPx(s.putWall, d)} | Gamma Flip ${fmtPx(s.gammaFlip, d)} | Max Pain ${fmtPx(s.maxPain, d)} | Call Wall ${fmtPx(s.callWall, d)}.`,
+  ];
+
+  // --- Select Best Live Options Trade ---
+  const findTrade = (pred: (t: LiveOptionsTrade) => boolean): LiveOptionsTrade | null =>
+    optionsTrades.find(pred) ?? null;
+
+  let chosenOpt: LiveOptionsTrade | null = null;
+  let optAlignTag = 'FLOW ALIGNED';
+  let optWhy = '';
+  let optTrigger = '';
+  let optInvalid = '';
+
+  if (optionsTrades.length > 0) {
+    if (stance === 'BULLISH') {
+      chosenOpt =
+        findTrade((t) => t.strategyId === 'bull_put_spread') ??
+        findTrade((t) => t.direction === 'BULLISH') ??
+        findTrade((t) => t.strategyId === 'iron_condor') ??
+        optionsTrades[0];
+      optAlignTag = chosenOpt.direction === 'BULLISH' ? 'BULLISH ALIGNED' : 'DEFINED-RISK INCOME';
+      optWhy = `Captures theta and downside support defense aligned with ${f.whaleBuyPct}% whale perp buying and ${biasLabel(os.dominantBias)} options flow.`;
+      optTrigger = `Enter when spot holds above Put Wall (${fmtPx(s.putWall, d)}) with whale buy share > 50%.`;
+      optInvalid = `Exit early if spot breaks below ${fmtPx(s.putWall, d)} or SL (-$${Math.abs(chosenOpt.slUsd).toFixed(2)}) triggers.`;
+    } else if (stance === 'BEARISH') {
+      chosenOpt =
+        findTrade((t) => t.strategyId === 'bear_call_spread') ??
+        findTrade((t) => t.direction === 'BEARISH') ??
+        findTrade((t) => t.strategyId === 'iron_butterfly') ??
+        findTrade((t) => t.strategyId === 'iron_condor') ??
+        optionsTrades[0];
+      optAlignTag = chosenOpt.direction === 'BEARISH' ? 'BEARISH ALIGNED' : 'DEFENSIVE PIN';
+      optWhy = `Sells upside resistance/premium into Call Wall (${fmtPx(s.callWall, d)}) alongside defensive whale futures selling (${(100 - f.whaleBuyPct).toFixed(1)}% sell share).`;
+      optTrigger = `Enter on rejections below ${fmtPx(s.callWall, d)} while perp funding stays capped.`;
+      optInvalid = `Exit on sustained breakout above ${fmtPx(s.callWall, d)} or SL (-$${Math.abs(chosenOpt.slUsd).toFixed(2)}).`;
+    } else if (stance === 'VOLATILITY_BUILD' || stance === 'DIVERGENT') {
+      chosenOpt =
+        findTrade((t) => t.strategyId === 'reverse_iron_condor') ??
+        findTrade((t) => t.direction === 'VOLATILITY') ??
+        findTrade((t) => t.strategyId === 'iron_condor') ??
+        optionsTrades[0];
+      optAlignTag = chosenOpt.direction === 'VOLATILITY' ? 'BREAKOUT HEDGE' : 'DEFINED-RISK NEUTRAL';
+      optWhy = `Options and Futures positioning show tension/negative Net GEX (${fmtUsd(s.netGexUsd)}), favoring capped-risk convex exposure.`;
+      optTrigger = `Trigger when spot tests Gamma Flip (${fmtPx(s.gammaFlip, d)}) with expanding volume.`;
+      optInvalid = `Time-stop or exit at -55% debit (-$${Math.abs(chosenOpt.slUsd).toFixed(2)}) if price pins inside walls.`;
+    } else {
+      // NEUTRAL_PIN: XAUT prefers ATM Iron Butterfly (Phase 1 winner), BTC/ETH prefer Iron Condor
+      chosenOpt =
+        report.asset === 'XAUT'
+          ? findTrade((t) => t.strategyId === 'iron_butterfly') ?? findTrade((t) => t.strategyId === 'iron_condor') ?? optionsTrades[0]
+          : findTrade((t) => t.strategyId === 'iron_condor') ?? findTrade((t) => t.strategyId === 'iron_butterfly') ?? optionsTrades[0];
+      optAlignTag = 'PINNING ALIGNED';
+      optWhy = `Balanced big-player flow with Max Pain at ${fmtPx(s.maxPain, d)} makes defined-risk theta harvesting optimal.`;
+      optTrigger = `Enter while spot remains inside ${fmtPx(s.putWall, d)}–${fmtPx(s.callWall, d)} range.`;
+      optInvalid = `Close if short strike breaches or SL (-$${Math.abs(chosenOpt.slUsd).toFixed(2)}) triggers.`;
+    }
+  }
+
+  const bestOptionsPick: BigPlayerOptionsPick | null = chosenOpt
+    ? {
+        trade: chosenOpt,
+        alignmentTag: optAlignTag,
+        whyBest: optWhy,
+        bigPlayerTrigger: optTrigger,
+        invalidation: optInvalid,
+      }
+    : null;
+
+  // --- Select / Synthesize Best Futures Trade Idea ---
+  const ideas = snapshot.tradeIdeas;
+  let chosenIdea: FuturesTradeIdea | undefined;
+  let futAlignTag = 'FLOW ALIGNED';
+  let futWhy = '';
+  let futTrigger = '';
+  let futInvalid = '';
+
+  if (stance === 'BULLISH') {
+    chosenIdea =
+      ideas.find((i) => i.direction === 'LONG' && i.strategyId === 'bb_rsi_fade') ??
+      ideas.find((i) => i.direction === 'LONG') ??
+      ideas[0];
+    futAlignTag = report.verdict.alignment === 'ALIGNED_BULL' ? 'ALIGNED BULL' : 'BULLISH LEAN';
+    futWhy = `Big-player tape leans BUY (${f.whaleBuyPct}% whale buys, net ${fmtUsd(f.whaleNetUsd)}) with options support defending ${fmtPx(s.putWall, d)}.`;
+    futTrigger = `Look for whale buyer defense near ${chosenIdea.entryZone} or reclaim above ${fmtPx(s.gammaFlip, d)}.`;
+    futInvalid = `Hard invalidation on close below ${fmtPx(chosenIdea.stopLoss, d)} with negative whale net flow.`;
+  } else if (stance === 'BEARISH') {
+    chosenIdea =
+      ideas.find((i) => i.direction === 'SHORT' && i.strategyId === 'wall_mean_reversion') ??
+      ideas.find((i) => i.direction === 'SHORT') ??
+      ideas[1] ??
+      ideas[0];
+    futAlignTag = report.verdict.alignment === 'ALIGNED_BEAR' ? 'ALIGNED BEAR' : 'BEARISH LEAN';
+    futWhy = `Big-player perp flow leans SELL (${(100 - f.whaleBuyPct).toFixed(1)}% whale sells, net ${fmtUsd(f.whaleNetUsd)}) against Call Wall ${fmtPx(s.callWall, d)}.`;
+    futTrigger = `Enter on failed rallies into ${chosenIdea.entryZone} while whale sells lead tape.`;
+    futInvalid = `Hard stop above ${fmtPx(chosenIdea.stopLoss, d)} if call-buy squeeze accelerates.`;
+  } else if (stance === 'VOLATILITY_BUILD') {
+    chosenIdea =
+      ideas.find((i) => i.strategyId === 'breakout_squeeze') ??
+      ideas[2] ??
+      ideas[0];
+    futAlignTag = 'SQUEEZE BREAKOUT';
+    futWhy = `Negative Net GEX (${fmtUsd(s.netGexUsd)}) forces dealers to chase breaks past Gamma Flip (${fmtPx(s.gammaFlip, d)}).`;
+    futTrigger = `Trade break-and-hold beyond ${chosenIdea.entryZone} confirmed by rising taker volume.`;
+    futInvalid = `Re-acceptance back across ${fmtPx(s.gammaFlip, d)} within 2 candles.`;
+  } else if (stance === 'DIVERGENT') {
+    chosenIdea =
+      ideas.find((i) => i.strategyId === 'vol_target_trend') ??
+      ideas.find((i) => i.strategyId === 'breakout_squeeze') ??
+      ideas[0];
+    futAlignTag = 'SELECTIVE / DIVERGENT';
+    futWhy = `Options and Futures whales disagree — keep sizing light and let price confirm above/below Gamma Flip (${fmtPx(s.gammaFlip, d)}).`;
+    futTrigger = `Wait for alignment between whale prints and ${fmtPx(s.gammaFlip, d)} break before adding size.`;
+    futInvalid = `Abort on choppy whipsaw across ${fmtPx(s.maxPain, d)}.`;
+  } else {
+    // NEUTRAL_PIN
+    chosenIdea =
+      ideas.find((i) => i.strategyId === 'wall_mean_reversion') ??
+      ideas.find((i) => i.direction === 'RANGE') ??
+      ideas[0];
+    futAlignTag = 'RANGE / PINNING';
+    futWhy = `Balanced big-player flow with Max Pain magnet at ${fmtPx(s.maxPain, d)} rewards fading extremes back to center.`;
+    futTrigger = `Fade touches of ${fmtPx(s.putWall, d)} (long) or ${fmtPx(s.callWall, d)} (short) back toward ${fmtPx(s.maxPain, d)}.`;
+    futInvalid = `Cut immediately on decisive break outside the Put/Call Wall corridor.`;
+  }
+
+  return {
+    headline,
+    rationaleBullets,
+    bestOptionsPick,
+    bestFuturesPick: {
+      idea: chosenIdea,
+      alignmentTag: futAlignTag,
+      whyBest: futWhy,
+      bigPlayerTrigger: futTrigger,
+      invalidation: futInvalid,
+    },
   };
 }

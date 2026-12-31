@@ -427,7 +427,24 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
       )}
 
       {snapshot && tab === 'bigplayers' && (
-        <BigPlayersPanel report={bigPlayers} loading={loadingBig} asset={asset} />
+        <BigPlayersPanel
+          report={bigPlayers}
+          loading={loadingBig}
+          asset={asset}
+          snapshot={snapshot}
+          optionsTrades={bestTrades}
+          loggedIds={loggedIds}
+          onLogOptions={(trade) => {
+            logOptionsPrediction(trade, snapshot.summary.spot, asset);
+            setPredictions(loadPredictions());
+            setLoggedIds((prev) => new Set(prev).add(trade.id));
+          }}
+          onLogFutures={(idea) => {
+            logFuturesPrediction(idea, snapshot.summary.spot, asset);
+            setPredictions(loadPredictions());
+          }}
+          onOpenOptionsTab={() => setTab('options')}
+        />
       )}
 
       {snapshot && tab === 'spikes' && (
