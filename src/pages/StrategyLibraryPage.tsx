@@ -3,12 +3,15 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  CheckCircle2,
   Filter,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Target,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   OPTIONS_STRATEGY_CATALOG,
@@ -75,6 +78,7 @@ export const StrategyLibraryPage: React.FC<StrategyLibraryPageProps> = ({
   const [category, setCategory] = useState<StrategyCategory | 'all'>('all');
   const [risk, setRisk] = useState<StrategyRiskProfile | 'all'>('all');
   const [assetFilter, setAssetFilter] = useState<'all' | 'BTC' | 'XAUT' | 'winners'>('all');
+  const [guideStrategy, setGuideStrategy] = useState<StrategyCatalogItem | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -376,18 +380,33 @@ export const StrategyLibraryPage: React.FC<StrategyLibraryPageProps> = ({
                   </div>
                 )}
 
-                {/* When to use / Risk note */}
-                <div className="mt-3 space-y-1 text-[11px] text-slate-400">
-                  <div>
-                    <span className="font-medium text-slate-300">Best when:</span> {s.whenToUse}
+                {/* TP / SL Quick Lines */}
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex items-start gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-1.5 text-[11px] leading-snug text-emerald-200/95">
+                    <Target className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                    <span className="line-clamp-2">
+                      <span className="font-semibold text-emerald-300">TP: </span>
+                      {s.takeProfitRule}
+                    </span>
                   </div>
-                  <div>
-                    <span className="font-medium text-rose-300/90">Risk:</span> {s.riskNotes}
+                  <div className="flex items-start gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-2.5 py-1.5 text-[11px] leading-snug text-rose-200/95">
+                    <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-rose-400" />
+                    <span className="line-clamp-2">
+                      <span className="font-semibold text-rose-300">SL: </span>
+                      {s.stopLossRule}
+                    </span>
                   </div>
                 </div>
 
-                {/* Footer: Live compatibility + CTA */}
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3 mt-4">
+                {/* When to use / Risk note */}
+                <div className="mt-2.5 space-y-1 text-[11px] text-slate-400">
+                  <div>
+                    <span className="font-medium text-slate-300">Best when:</span> {s.whenToUse}
+                  </div>
+                </div>
+
+                {/* Footer: Live compatibility + Guide & Backtest CTAs */}
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 mt-4">
                   <div className="flex items-center gap-1.5 text-[10px]">
                     <span
                       className={`rounded px-1.5 py-0.5 font-medium ${
@@ -418,17 +437,200 @@ export const StrategyLibraryPage: React.FC<StrategyLibraryPageProps> = ({
                     </span>
                   </div>
 
-                  <button
-                    onClick={() => onSelectStrategy(s.id, s.preferredAsset, s.preferredExpiry)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 hover:text-white"
-                  >
-                    Live Backtest
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setGuideStrategy(s)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <BookOpen className="h-3 w-3" />
+                      Full Guide
+                    </button>
+                    <button
+                      onClick={() => onSelectStrategy(s.id, s.preferredAsset, s.preferredExpiry)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 hover:text-white"
+                    >
+                      Backtest
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* Full Strategy Guide Modal */}
+      {guideStrategy && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setGuideStrategy(null)}
+        >
+          <div
+            className="desk-card max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#0b1018] p-5 shadow-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+                      STRATEGY_CATEGORY_META[guideStrategy.category].colorClass
+                    }`}
+                  >
+                    {STRATEGY_CATEGORY_META[guideStrategy.category].label}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
+                      RISK_BADGE[guideStrategy.riskProfile].cls
+                    }`}
+                  >
+                    {RISK_BADGE[guideStrategy.riskProfile].label}
+                  </span>
+                  <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                    {REGIME_LABELS[guideStrategy.regime]}
+                  </span>
+                  {guideStrategy.phase1Winner && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                      <Award className="h-3 w-3" />
+                      Phase 1 Winner
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-2 font-display text-xl font-semibold text-white">
+                  {guideStrategy.name}
+                </h2>
+                <p className="text-xs text-slate-500">{guideStrategy.famousOrigin}</p>
+              </div>
+              <button
+                onClick={() => setGuideStrategy(null)}
+                className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                aria-label="Close guide"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Description + Payoff */}
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12">
+              <div className="space-y-3 md:col-span-7">
+                <div>
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    What It Is &amp; Why It Works
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-200">
+                    {guideStrategy.fullDescription}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Entry Rule
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                    {guideStrategy.entryRule}
+                  </p>
+                </div>
+              </div>
+              <div className="md:col-span-5">
+                <PayoffDiagram
+                  legs={adaptCatalogLegsToPayoff(guideStrategy.legs)}
+                  height={130}
+                  label={guideStrategy.name}
+                />
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {guideStrategy.legs.map((leg, idx) => (
+                    <span
+                      key={idx}
+                      className={`rounded border px-1.5 py-0.5 font-mono-num text-[10px] ${
+                        leg.side === 'short'
+                          ? 'border-rose-500/25 bg-rose-500/10 text-rose-300'
+                          : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                      }`}
+                    >
+                      {leg.side === 'short' ? '-' : '+'}
+                      {leg.qty} {leg.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Step-by-Step How It Works */}
+            <div className="mt-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                How It Works — Step by Step
+              </h3>
+              <ol className="mt-2 space-y-2">
+                {guideStrategy.howItWorks.map((step, i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-2.5 rounded-xl border border-white/5 bg-[#090d14]/80 px-3 py-2 text-xs leading-relaxed text-slate-200"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 font-mono-num text-[10px] font-bold text-amber-300">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            {/* TP & SL Highlighted Boxes */}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Take Profit (TP) Rule
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/90">
+                  {guideStrategy.takeProfitRule}
+                </p>
+              </div>
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.07] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-rose-300">
+                  <ShieldAlert className="h-4 w-4" />
+                  Stop Loss (SL) Rule
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-rose-100/90">
+                  {guideStrategy.stopLossRule}
+                </p>
+              </div>
+            </div>
+
+            {/* When to use & Risk notes */}
+            <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-slate-300 sm:grid-cols-2">
+              <div>
+                <span className="font-semibold text-white">Best Market Regime: </span>
+                {guideStrategy.whenToUse}
+              </div>
+              <div>
+                <span className="font-semibold text-rose-300">Key Risk: </span>
+                {guideStrategy.riskNotes}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
+              <button
+                onClick={() => setGuideStrategy(null)}
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/10"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => {
+                  const g = guideStrategy;
+                  setGuideStrategy(null);
+                  onSelectStrategy(g.id, g.preferredAsset, g.preferredExpiry);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-500/20 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/30 hover:text-white"
+              >
+                Live Backtest {guideStrategy.shortName} on {guideStrategy.preferredAsset}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

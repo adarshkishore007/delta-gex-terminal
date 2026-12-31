@@ -5,10 +5,12 @@ import {
   BarChart3,
   BookOpen,
   Calendar,
+  CheckCircle2,
   FlaskConical,
   ListChecks,
   Play,
   RefreshCw,
+  ShieldAlert,
   SlidersHorizontal,
   Trophy,
 } from 'lucide-react';
@@ -632,6 +634,7 @@ export const OptionsLabPage: React.FC<OptionsLabPageProps> = ({
 
       {/* Tab Content */}
       {activeTab === 'equity' && result && (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <div className="xl:col-span-9">
             <EquityDrawdownChart
@@ -703,6 +706,88 @@ export const OptionsLabPage: React.FC<OptionsLabPageProps> = ({
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Strategy Guide — How It Works, TP & SL */}
+        <div className="desk-card rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-amber-400" />
+              <h3 className="font-display text-sm font-semibold text-white">
+                Strategy Guide — How It Works, TP &amp; SL: {selectedMeta.name}
+              </h3>
+            </div>
+            {maxLossStopMultiple ? (
+              <span className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-amber-200">
+                Custom SL Override Active: {maxLossStopMultiple}× credit
+              </span>
+            ) : (
+              <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-400">
+                Using strategy default SL rule
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-3 lg:col-span-5">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Overview
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  {selectedMeta.fullDescription}
+                </p>
+              </div>
+              <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                  Entry Rule
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  {selectedMeta.entryRule}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Take Profit (TP)
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-emerald-100/90">
+                    {selectedMeta.takeProfitRule}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.07] p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-300">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    Stop Loss (SL)
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-rose-100/90">
+                    {selectedMeta.stopLossRule}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                Step-by-Step Execution
+              </div>
+              <ol className="mt-2 space-y-2">
+                {selectedMeta.howItWorks.map((step, i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-2.5 rounded-xl border border-white/5 bg-[#090d14]/80 px-3 py-2 text-xs leading-relaxed text-slate-200"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 font-mono-num text-[10px] font-bold text-amber-300">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
         </div>
       )}
 
