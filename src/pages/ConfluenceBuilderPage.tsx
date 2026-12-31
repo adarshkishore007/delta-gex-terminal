@@ -335,11 +335,11 @@ export const ConfluenceBuilderPage: React.FC<ConfluenceBuilderPageProps> = ({
     }
     const pts = builderSummary.curve;
     const vbW = 860;
-    const vbH = 265;
+    const vbH = 288;
     const padL = 62;
-    const padR = 20;
-    const padT = 22;
-    const padB = 34;
+    const padR = 24;
+    const padT = 30;
+    const padB = 46;
     const plotW = vbW - padL - padR;
     const plotH = vbH - padT - padB;
 
@@ -420,7 +420,15 @@ export const ConfluenceBuilderPage: React.FC<ConfluenceBuilderPageProps> = ({
 
           <line x1={padL} y1={zeroY} x2={vbW - padR} y2={zeroY} stroke="rgba(148,163,184,0.4)" strokeDasharray="4 3" />
           <line x1={spotX} y1={padT} x2={spotX} y2={vbH - padB} stroke="rgba(245,158,11,0.55)" strokeDasharray="3 3" />
-          <text x={spotX} y={13} textAnchor="middle" fill="#fbbf24" fontSize="9" fontFamily="monospace">
+          <text
+            x={Math.max(padL + 46, Math.min(vbW - padR - 46, spotX))}
+            y={18}
+            textAnchor="middle"
+            fill="#fbbf24"
+            fontSize="10"
+            fontWeight="600"
+            fontFamily="monospace"
+          >
             SPOT ${builderChain.spot.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </text>
 
@@ -428,16 +436,58 @@ export const ConfluenceBuilderPage: React.FC<ConfluenceBuilderPageProps> = ({
           <path d={dnPath} fill="url(#cb-dn)" />
           <path d={linePath} fill="none" stroke="#e2e8f0" strokeWidth="2.1" />
 
-          {builderSummary.breakevens.map((be) =>
-            be >= minS && be <= maxS ? (
+          {(() => {
+            const visibleBes = builderSummary.breakevens
+              .filter((be) => be >= minS && be <= maxS)
+              .sort((a, b) => a - b)
+              .map((be) => ({ be, x: sx(be) }));
+
+            const placed = visibleBes.map((item, idx) => {
+              const prev = idx > 0 ? visibleBes[idx - 1] : null;
+              const next = idx < visibleBes.length - 1 ? visibleBes[idx + 1] : null;
+              const closeLeft = prev !== null && item.x - prev.x < 96;
+              const closeRight = next !== null && next.x - item.x < 96;
+              let anchor: 'start' | 'middle' | 'end' = 'middle';
+              let labelX = item.x;
+              let labelY = vbH - 12;
+
+              if (closeRight && !closeLeft) {
+                anchor = 'end';
+                labelX = Math.max(padL + 82, item.x - 4);
+              } else if (closeLeft && !closeRight) {
+                anchor = 'start';
+                labelX = Math.min(vbW - padR - 82, item.x + 4);
+              } else if (closeLeft && closeRight) {
+                labelY = idx % 2 === 0 ? vbH - 25 : vbH - 10;
+              }
+              return { ...item, anchor, labelX, labelY };
+            });
+
+            return placed.map(({ be, x, anchor, labelX, labelY }) => (
               <g key={be}>
-                <circle cx={sx(be)} cy={zeroY} r="4" fill="#38bdf8" stroke="#070A0F" strokeWidth="1.5" />
-                <text x={sx(be)} y={vbH - 12} textAnchor="middle" fill="#38bdf8" fontSize="9" fontFamily="monospace">
+                <line
+                  x1={x}
+                  y1={zeroY + 4}
+                  x2={x}
+                  y2={vbH - padB + 4}
+                  stroke="rgba(56,189,248,0.22)"
+                  strokeDasharray="2 2"
+                />
+                <circle cx={x} cy={zeroY} r="4" fill="#38bdf8" stroke="#070A0F" strokeWidth="1.5" />
+                <text
+                  x={labelX}
+                  y={labelY}
+                  textAnchor={anchor}
+                  fill="#38bdf8"
+                  fontSize="9.5"
+                  fontWeight="500"
+                  fontFamily="monospace"
+                >
                   BE ${be.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                 </text>
               </g>
-            ) : null
-          )}
+            ));
+          })()}
 
           {activePt && (
             <g>
