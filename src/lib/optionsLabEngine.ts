@@ -1105,6 +1105,84 @@ export function runOptionsBacktest(
         estMarginCycle = 0.20 * unitCoins * S0;
         break;
 
+      case 'long_call_butterfly': {
+        const wingStep = Math.max(strikeStep, Math.round((S0 * 0.03) / strikeStep) * strikeStep);
+        const kLo = Math.max(strikeStep, atmK - wingStep);
+        const kHi = atmK + wingStep;
+        addLeg('call', 0.65, +1, 0, kLo);
+        addLeg('call', 0.50, -2, 0, atmK);
+        addLeg('call', 0.30, +1, 0, kHi);
+        takeProfitFrac = 0.65;
+        estMarginCycle = Math.max(0, -cycleNetCf);
+        break;
+      }
+
+      case 'long_put_butterfly': {
+        const wingStep = Math.max(strikeStep, Math.round((S0 * 0.03) / strikeStep) * strikeStep);
+        const kLo = Math.max(strikeStep, atmK - wingStep);
+        const kHi = atmK + wingStep;
+        addLeg('put', 0.65, +1, 0, kHi);
+        addLeg('put', 0.50, -2, 0, atmK);
+        addLeg('put', 0.30, +1, 0, kLo);
+        takeProfitFrac = 0.65;
+        estMarginCycle = Math.max(0, -cycleNetCf);
+        break;
+      }
+
+      case 'call_christmas_tree': {
+        const kMid = atmK + Math.max(strikeStep, Math.round((S0 * 0.02) / strikeStep) * strikeStep);
+        const kHi = atmK + Math.max(strikeStep * 2, Math.round((S0 * 0.05) / strikeStep) * strikeStep);
+        addLeg('call', 0.50, +1, 0, atmK);
+        addLeg('call', 0.35, -3, 0, kMid);
+        addLeg('call', 0.20, +2, 0, kHi);
+        takeProfitFrac = 0.60;
+        estMarginCycle = Math.max(0, -cycleNetCf) + (kMid - atmK) * unitCoins * 0.5;
+        break;
+      }
+
+      case 'put_christmas_tree': {
+        const kMid = Math.max(strikeStep, atmK - Math.max(strikeStep, Math.round((S0 * 0.02) / strikeStep) * strikeStep));
+        const kLo = Math.max(strikeStep, atmK - Math.max(strikeStep * 2, Math.round((S0 * 0.05) / strikeStep) * strikeStep));
+        addLeg('put', 0.50, +1, 0, atmK);
+        addLeg('put', 0.35, -3, 0, kMid);
+        addLeg('put', 0.20, +2, 0, kLo);
+        takeProfitFrac = 0.60;
+        estMarginCycle = Math.max(0, -cycleNetCf) + (atmK - kMid) * unitCoins * 0.5;
+        break;
+      }
+
+      case 'strap_vol_bull':
+        addLeg('call', 0.50, +2, 0, atmK);
+        addLeg('put', 0.50, +1, 0, atmK);
+        takeProfitFrac = 0.75;
+        estMarginCycle = Math.max(0, -cycleNetCf);
+        break;
+
+      case 'strip_vol_bear':
+        addLeg('call', 0.50, +1, 0, atmK);
+        addLeg('put', 0.50, +2, 0, atmK);
+        takeProfitFrac = 0.75;
+        estMarginCycle = Math.max(0, -cycleNetCf);
+        break;
+
+      case 'short_guts': {
+        // ITM Short Strangle: short ITM call below spot & short ITM put above spot
+        const step = Math.max(strikeStep, Math.round((S0 * 0.02) / strikeStep) * strikeStep);
+        const kcItm = Math.max(strikeStep, atmK - step);
+        const kpItm = atmK + step;
+        addLeg('call', 0.65, -1, 0, kcItm);
+        addLeg('put', 0.65, -1, 0, kpItm);
+        if (stopLossMult === null) stopLossMult = 1.5;
+        estMarginCycle = 0.25 * unitCoins * S0;
+        break;
+      }
+
+      case 'synthetic_long':
+        addLeg('call', 0.50, +1, 0, atmK);
+        addLeg('put', 0.50, -1, 0, atmK);
+        estMarginCycle = 0.20 * unitCoins * S0;
+        break;
+
       default:
         addLeg('put', 0.20, -1);
         addLeg('call', 0.20, -1);

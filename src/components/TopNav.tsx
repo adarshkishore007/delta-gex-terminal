@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, FlaskConical, History, Layers, LayoutGrid, LineChart, Radar, RefreshCw, Timer, Waves } from 'lucide-react';
+import { BookOpen, FlaskConical, GitMerge, History, Layers, LayoutGrid, LineChart, Radar, RefreshCw, Timer, Waves } from 'lucide-react';
 import { AssetSymbol, GexAnalysis, RoutePage } from '../types';
 import { ASSET_ORDER, ASSETS, fmtPrice, fmtTimeShort } from '../lib/format';
 
@@ -174,7 +174,7 @@ export const TopNav: React.FC<Props> = ({
                   ? 'border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-200 shadow'
                   : 'border-white/10 bg-black/35 text-slate-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200'
               }`}
-              title="Browse 27 Options Strategies & One-Click Send to Options Lab"
+              title="Browse 35 Options Strategies & One-Click Send to Options Lab"
             >
               <Layers className="h-3.5 w-3.5 text-fuchsia-400" />
               <span className="hidden sm:inline">Strategy Library</span>
@@ -191,6 +191,19 @@ export const TopNav: React.FC<Props> = ({
             >
               <Radar className="h-3.5 w-3.5 text-teal-400" />
               <span className="hidden sm:inline">Smart Money</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('confluence')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                route === 'confluence'
+                  ? 'border-sky-400/60 bg-sky-500/20 text-sky-200 shadow'
+                  : 'border-white/10 bg-black/35 text-slate-300 hover:border-sky-500/40 hover:text-sky-200'
+              }`}
+              title="Open GEX + Big Players Confluence Score & Delta Strategy Builder"
+            >
+              <GitMerge className="h-3.5 w-3.5 text-sky-400" />
+              <span className="hidden sm:inline">GEX + Builder</span>
             </button>
           </div>
         </div>

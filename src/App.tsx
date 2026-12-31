@@ -43,6 +43,9 @@ import { OrderflowPage } from './pages/OrderflowPage';
 import { OptionsLabPage, type OptionsLabPreset } from './pages/OptionsLabPage';
 import { StrategyLibraryPage } from './pages/StrategyLibraryPage';
 import { SmartMoneyPage } from './pages/SmartMoneyPage';
+import { ConfluenceBuilderPage } from './pages/ConfluenceBuilderPage';
+import type { BuilderLeg } from './lib/confluenceEngine';
+import type { SmartMoneyAsset } from './lib/smartMoneyEngine';
 import type { ExpiryDte } from './lib/optionsLabEngine';
 import type { StrategyId } from './lib/optionsStrategyCatalog';
 
@@ -59,7 +62,8 @@ function parseHashRoute(): RoutePage {
     h === 'orderflow' ||
     h === 'options-lab' ||
     h === 'strategy-library' ||
-    h === 'smart-money'
+    h === 'smart-money' ||
+    h === 'confluence'
   ) {
     return h;
   }
@@ -80,6 +84,11 @@ export function App() {
   const [setupsInitialTab, setSetupsInitialTab] = useState<'live' | 'historic'>('live');
   const [backtestInitialAsset, setBacktestInitialAsset] = useState<AssetSymbol>('BTC');
   const [optionsLabPreset, setOptionsLabPreset] = useState<OptionsLabPreset | null>(null);
+  const [builderPreset, setBuilderPreset] = useState<{
+    asset: SmartMoneyAsset;
+    legs: BuilderLeg[];
+    nonce: number;
+  } | null>(null);
   const presetNonceRef = useRef(0);
 
   // 1-Year historical 4h candles for backtest & session timing
@@ -578,7 +587,24 @@ export function App() {
           <StrategyLibraryPage onSelectStrategy={handleSelectStrategyFromLibrary} />
         )}
 
-        {route === 'smart-money' && <SmartMoneyPage />}
+        {route === 'smart-money' && (
+          <SmartMoneyPage
+            onOpenInBuilder={(asset, legs) => {
+              presetNonceRef.current += 1;
+              setBuilderPreset({ asset, legs, nonce: presetNonceRef.current });
+              navigate('confluence');
+            }}
+          />
+        )}
+
+        {route === 'confluence' && (
+          <ConfluenceBuilderPage
+            initialAsset={builderPreset?.asset}
+            initialBuilderLegs={builderPreset?.legs ?? null}
+            initialTab={builderPreset ? 'builder' : 'confluence'}
+            nonce={builderPreset?.nonce}
+          />
+        )}
       </main>
 
       <footer className="border-t border-white/10 bg-[#06090D] px-4 py-3 text-[11px] text-slate-500 sm:px-6">

@@ -9,7 +9,8 @@ export type RoutePage =
   | 'orderflow'
   | 'options-lab'
   | 'strategy-library'
-  | 'smart-money';
+  | 'smart-money'
+  | 'confluence';
 export type GexWeightMode = 'oi' | 'volume';
 export type DealerMode = 'standard' | 'inverted';
 export type CandleResolution = '1m' | '5m' | '15m' | '30m' | '1h' | '4h';

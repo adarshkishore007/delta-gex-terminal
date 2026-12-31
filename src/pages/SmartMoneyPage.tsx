@@ -19,6 +19,11 @@ import {
   type BigPlayersReport,
 } from '../lib/bigPlayersEngine';
 import {
+  buildShortDteBigPlayerTrades,
+  type BuilderLeg,
+  type ShortDteTrade,
+} from '../lib/confluenceEngine';
+import {
   buildBestOptionsTrades,
   clearPredictions,
   deletePrediction,
@@ -41,6 +46,7 @@ import { BigPlayersPanel } from '../components/smartMoney/BigPlayersPanel';
 
 export interface SmartMoneyPageProps {
   initialAsset?: SmartMoneyAsset;
+  onOpenInBuilder?: (asset: SmartMoneyAsset, legs: BuilderLeg[]) => void;
 }
 
 type SmartTab = 'overview' | 'bigplayers' | 'spikes' | 'futures' | 'options' | 'greeks';
@@ -60,7 +66,10 @@ const fmtCompact = (v: number) => {
   return `${v < 0 ? '-' : ''}$${abs.toFixed(0)}`;
 };
 
-export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = 'BTC' }) => {
+export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({
+  initialAsset = 'BTC',
+  onOpenInBuilder,
+}) => {
   const [asset, setAsset] = useState<SmartMoneyAsset>(initialAsset);
   const [tab, setTab] = useState<SmartTab>('overview');
   const [autoRefreshSec, setAutoRefreshSec] = useState<0 | 15 | 30 | 60>(0);
@@ -68,6 +77,7 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
   const [bigPlayers, setBigPlayers] = useState<BigPlayersReport | null>(null);
   const [loadingBig, setLoadingBig] = useState(false);
   const [bestTrades, setBestTrades] = useState<LiveOptionsTrade[]>([]);
+  const [shortDteTrades, setShortDteTrades] = useState<ShortDteTrade[]>([]);
   const [optQty, setOptQty] = useState<number>(100);
   const [loadingOpts, setLoadingOpts] = useState(false);
   const [predictions, setPredictions] = useState<PredictionRecord[]>(() => loadPredictions());
@@ -97,6 +107,12 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
         ]);
         setBestTrades(trades);
         setBigPlayers(bp);
+        if (bp) {
+          const shortTrades = await buildShortDteBigPlayerTrades(snap, bp, optQty, ctrl.signal).catch(() => []);
+          setShortDteTrades(shortTrades);
+        } else {
+          setShortDteTrades([]);
+        }
       } finally {
         setLoadingOpts(false);
         setLoadingBig(false);
@@ -433,6 +449,7 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
           asset={asset}
           snapshot={snapshot}
           optionsTrades={bestTrades}
+          shortDteTrades={shortDteTrades}
           loggedIds={loggedIds}
           onLogOptions={(trade) => {
             logOptionsPrediction(trade, snapshot.summary.spot, asset);
@@ -444,6 +461,15 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
             setPredictions(loadPredictions());
           }}
           onOpenOptionsTab={() => setTab('options')}
+          onOpenInBuilder={
+            onOpenInBuilder
+              ? (trade) =>
+                  onOpenInBuilder(
+                    asset,
+                    trade.legs.map((l, idx) => ({ ...l, id: `${l.symbol}-${idx}` }))
+                  )
+              : undefined
+          }
         />
       )}
 
@@ -492,6 +518,15 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
               setPredictions(loadPredictions());
               setLoggedIds((prev) => new Set(prev).add(trade.id));
             }}
+            onOpenInBuilder={
+              onOpenInBuilder
+                ? (trade) =>
+                    onOpenInBuilder(
+                      asset,
+                      trade.legs.map((l, idx) => ({ ...l, id: `${l.symbol}-${idx}` }))
+                    )
+                : undefined
+            }
           />
 
           <PredictionResultsPanel
