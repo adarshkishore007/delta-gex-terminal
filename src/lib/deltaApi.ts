@@ -1,7 +1,8 @@
 import { AssetSymbol, CandlePoint, CandleResolution, MarketBundle, RawOptionTicker, RawPerpTicker } from '../types';
 import { ASSETS } from './format';
 
-const BASE = '/api/delta/v2';
+const PROXY_BASE = '/api/delta/v2';
+const DIRECT_BASE = 'https://api.india.delta.exchange/v2';
 
 const RESOLUTION_SECONDS: Record<CandleResolution, number> = {
   '1m': 60,
@@ -12,7 +13,7 @@ const RESOLUTION_SECONDS: Record<CandleResolution, number> = {
   '4h': 14400,
 };
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function tryFetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     signal,
     cache: 'no-store',
@@ -21,11 +22,35 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   if (!res.ok) {
     throw new Error(`Delta API ${res.status}: ${res.statusText}`);
   }
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('json')) {
+    throw new Error(`Unexpected content-type: ${ct}`);
+  }
   const data = await res.json();
   if (data && data.success === false) {
     throw new Error(data.error?.code || 'Delta API returned error');
   }
   return data;
+}
+
+function isStaticHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const h = window.location.hostname;
+  return h.endsWith('github.io') || (!['localhost', '127.0.0.1', '0.0.0.0'].includes(h) && window.location.protocol === 'https:');
+}
+
+async function fetchJson<T>(pathWithQuery: string, signal?: AbortSignal): Promise<T> {
+  const bases = isStaticHost() ? [DIRECT_BASE, PROXY_BASE] : [PROXY_BASE, DIRECT_BASE];
+  let lastErr: unknown;
+  for (const base of bases) {
+    try {
+      return await tryFetchJson<T>(`${base}${pathWithQuery}`, signal);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Failed to fetch Delta Exchange API');
 }
 
 export async function fetchAssetMarketBundle(
@@ -41,9 +66,9 @@ export async function fetchAssetMarketBundle(
   const startSec = nowSec - candleCount * resSec;
 
   const bust = `_t=${Date.now()}`;
-  const perpUrl = `${BASE}/tickers/${cfg.perpSymbol}?${bust}`;
-  const optsUrl = `${BASE}/tickers?contract_types=call_options,put_options&underlying_asset_symbols=${cfg.symbol}&${bust}`;
-  const candlesUrl = `${BASE}/history/candles?resolution=${resolution}&symbol=${cfg.perpSymbol}&start=${startSec}&end=${nowSec}&${bust}`;
+  const perpUrl = `/tickers/${cfg.perpSymbol}?${bust}`;
+  const optsUrl = `/tickers?contract_types=call_options,put_options&underlying_asset_symbols=${cfg.symbol}&${bust}`;
+  const candlesUrl = `/history/candles?resolution=${resolution}&symbol=${cfg.perpSymbol}&start=${startSec}&end=${nowSec}&${bust}`;
 
   const [perpRes, optsRes, candlesRes] = await Promise.all([
     fetchJson<{ result?: RawPerpTicker }>(perpUrl, signal),
@@ -99,7 +124,7 @@ export async function fetchCandlesOnly(
   const cfg = ASSETS[asset];
   const nowSec = Math.floor(Date.now() / 1000);
   const startSec = nowSec - candleCount * RESOLUTION_SECONDS[resolution];
-  const url = `${BASE}/history/candles?resolution=${resolution}&symbol=${cfg.perpSymbol}&start=${startSec}&end=${nowSec}&_t=${Date.now()}`;
+  const url = `/history/candles?resolution=${resolution}&symbol=${cfg.perpSymbol}&start=${startSec}&end=${nowSec}&_t=${Date.now()}`;
   const res = await fetchJson<{ result?: CandlePoint[] }>(url, signal);
   const raw = Array.isArray(res.result) ? res.result : [];
   const seen = new Set<number>();
@@ -142,7 +167,7 @@ export async function fetchHistorical4hYear(
   const responses = await Promise.all(
     ranges.map(({ start, end }) =>
       fetchJson<{ result?: CandlePoint[] }>(
-        `${BASE}/history/candles?resolution=4h&symbol=${cfg.perpSymbol}&start=${start}&end=${end}`,
+        `/history/candles?resolution=4h&symbol=${cfg.perpSymbol}&start=${start}&end=${end}`,
         signal
       ).catch(() => ({ result: [] }))
     )

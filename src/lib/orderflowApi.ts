@@ -1,7 +1,8 @@
 import { AssetSymbol, CandlePoint } from '../types';
 import { ASSETS } from './format';
 
-const BASE = '/api/delta/v2';
+const PROXY_BASE = '/api/delta/v2';
+const DIRECT_BASE = 'https://api.india.delta.exchange/v2';
 
 export type OrderflowResolution = '1m' | '3m' | '5m' | '15m' | '30m' | '1h';
 
@@ -49,12 +50,34 @@ export interface OiCandle {
   close: number;
 }
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function tryFetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal, cache: 'no-store', headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`Delta API ${res.status}: ${res.statusText}`);
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw new Error(`Unexpected content-type: ${ct}`);
   const data = await res.json();
   if (data && data.success === false) throw new Error(data.error?.code || 'Delta API error');
   return data;
+}
+
+function isStaticHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const h = window.location.hostname;
+  return h.endsWith('github.io') || (!['localhost', '127.0.0.1', '0.0.0.0'].includes(h) && window.location.protocol === 'https:');
+}
+
+async function fetchJson<T>(pathWithQuery: string, signal?: AbortSignal): Promise<T> {
+  const bases = isStaticHost() ? [DIRECT_BASE, PROXY_BASE] : [PROXY_BASE, DIRECT_BASE];
+  let lastErr: unknown;
+  for (const base of bases) {
+    try {
+      return await tryFetchJson<T>(`${base}${pathWithQuery}`, signal);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Failed to fetch Delta Exchange API');
 }
 
 async function fetchChunkedCandles(
@@ -80,7 +103,7 @@ async function fetchChunkedCandles(
   const results = await Promise.all(
     ranges.map(({ start, end }) =>
       fetchJson<{ result?: Array<Record<string, unknown>> }>(
-        `${BASE}/history/candles?resolution=${resolution}&symbol=${encodeURIComponent(symbol)}&start=${start}&end=${end}&${bust}`,
+        `/history/candles?resolution=${resolution}&symbol=${encodeURIComponent(symbol)}&start=${start}&end=${end}&${bust}`,
         signal
       ).catch(() => ({ result: [] }))
     )
@@ -128,7 +151,7 @@ export async function fetchOrderflowBundle(
   const [candles, oiRaw, tradesRes] = await Promise.all([
     fetchChunkedCandles(cfg.perpSymbol, resolution, days, signal),
     fetchChunkedCandles(`OI:${cfg.perpSymbol}`, resolution, days, signal),
-    fetchJson<{ result?: RawTradePrint[] }>(`${BASE}/trades/${cfg.perpSymbol}?_t=${Date.now()}`, signal).catch(() => ({
+    fetchJson<{ result?: RawTradePrint[] }>(`/trades/${cfg.perpSymbol}?_t=${Date.now()}`, signal).catch(() => ({
       result: [],
     })),
   ]);
