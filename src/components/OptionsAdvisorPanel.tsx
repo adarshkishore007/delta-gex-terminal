@@ -1,8 +1,51 @@
 import React from 'react';
-import { Clock, Sparkles, ShieldAlert, TrendingUp } from 'lucide-react';
+import { Clock, Layers, Sparkles, ShieldAlert, TrendingUp } from 'lucide-react';
 import { AssetSymbol, GexAnalysis, MarketBundle, SessionWindowStat } from '../types';
 import { ASSETS, fmtPrice } from '../lib/format';
 import { buildBestTimeAdvisory, buildOptionRecommendations } from '../lib/optionsAdvisor';
+import type { BuilderLeg } from '../lib/confluenceEngine';
+
+function buildLegsFromRec(
+  rec: ReturnType<typeof buildOptionRecommendations>[number],
+  bundle: MarketBundle
+): BuilderLeg[] {
+  const side: 'BUY' | 'SELL' = rec.action.startsWith('SELL') ? 'SELL' : 'BUY';
+  const symbols = [rec.symbol, ...(rec.secondarySymbol ? [rec.secondarySymbol] : [])];
+  return symbols.map((sym, idx) => {
+    const raw = bundle.options.find((o) => o.symbol === sym);
+    const parts = sym.split('-');
+    const isCall = parts[0] === 'C' || (raw?.contract_type || '').toLowerCase().includes('call');
+    const strike = Number(raw?.strike_price ?? parts[2] ?? 0);
+    const mark = Number(raw?.mark_price ?? rec.markPrice ?? 0);
+    const bid = Number(raw?.quotes?.best_bid ?? mark * 0.99);
+    const ask = Number(raw?.quotes?.best_ask ?? mark * 1.01);
+    const rawIv = Number(raw?.quotes?.mark_iv ?? rec.ivPct / 100);
+    const iv = rawIv > 3 ? rawIv / 100 : rawIv;
+    const rawExpiry = parts[3] || '';
+    const expiry =
+      rawExpiry.length === 6
+        ? `20${rawExpiry.slice(4, 6)}-${rawExpiry.slice(2, 4)}-${rawExpiry.slice(0, 2)}`
+        : '';
+    return {
+      id: `${sym}-${idx}`,
+      side,
+      type: isCall ? 'call' : 'put',
+      symbol: sym,
+      strike,
+      expiry,
+      dte: rec.dteDays,
+      qty: 100,
+      mark,
+      bid,
+      ask,
+      iv,
+      delta: Number(raw?.greeks?.delta ?? rec.delta ?? 0),
+      gamma: Number(raw?.greeks?.gamma ?? 0),
+      theta: Number(raw?.greeks?.theta ?? 0),
+      vega: Number(raw?.greeks?.vega ?? 0),
+    };
+  });
+}
 
 interface Props {
   asset: AssetSymbol;
@@ -112,6 +155,21 @@ export const OptionsAdvisorPanel: React.FC<Props> = ({
                   <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{rec.riskNote}</span>
                 </p>
+              </div>
+
+              <div className="mt-auto flex items-center justify-end border-t border-white/10 pt-2.5 mt-3">
+                <button
+                  onClick={() => {
+                    const legs = buildLegsFromRec(rec, bundle);
+                    window.dispatchEvent(
+                      new CustomEvent('delta:open-builder', { detail: { asset, legs } })
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
+                >
+                  <Layers className="h-3 w-3" />
+                  Open in Builder
+                </button>
               </div>
             </div>
           );

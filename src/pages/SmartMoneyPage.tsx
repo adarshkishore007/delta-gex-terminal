@@ -393,12 +393,27 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({
                   </span>
                 </div>
               </div>
-              <button
-                onClick={() => setTab('options')}
-                className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
-              >
-                Open Best Options &amp; Predictions →
-              </button>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {onOpenInBuilder && (
+                  <button
+                    onClick={() =>
+                      onOpenInBuilder(
+                        asset,
+                        bestTrades[0].legs.map((l, idx) => ({ ...l, id: `${l.symbol}-${idx}` }))
+                      )
+                    }
+                    className="rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25"
+                  >
+                    Open in Builder
+                  </button>
+                )}
+                <button
+                  onClick={() => setTab('options')}
+                  className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                >
+                  Open Best Options &amp; Predictions →
+                </button>
+              </div>
             </div>
           )}
 

@@ -167,6 +167,25 @@ export function App() {
     loadYearHistory();
   }, [loadYearHistory]);
 
+  // Listen for "Open in Builder" actions from any options trade panel (BTC/ETH/XAUT desks, etc.)
+  useEffect(() => {
+    const onOpenBuilderEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ asset: SmartMoneyAsset; legs: BuilderLeg[] }>).detail;
+      if (!detail || !Array.isArray(detail.legs) || detail.legs.length === 0) return;
+      presetNonceRef.current += 1;
+      setBuilderPreset({
+        asset: detail.asset,
+        legs: detail.legs,
+        nonce: presetNonceRef.current,
+      });
+      setRoute('confluence');
+      window.location.hash = '#/confluence';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('delta:open-builder', onOpenBuilderEvent);
+    return () => window.removeEventListener('delta:open-builder', onOpenBuilderEvent);
+  }, []);
+
   const refreshAll = useCallback(async () => {
     abortRef.current?.abort();
     const ctrl = new AbortController();

@@ -282,6 +282,15 @@ export const BigPlayersPanel: React.FC<BigPlayersPanelProps> = ({
                   </div>
 
                   <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3 mt-3">
+                    {onOpenInBuilder && (
+                      <button
+                        onClick={() => onOpenInBuilder(t)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
+                      >
+                        <Layers className="h-3 w-3" />
+                        Open in Builder
+                      </button>
+                    )}
                     {onOpenOptionsTab && (
                       <button
                         onClick={onOpenOptionsTab}
