@@ -5,6 +5,7 @@ import {
   Compass,
   Radar,
   RefreshCw,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import {
@@ -12,18 +13,31 @@ import {
   type SmartMoneyAsset,
   type SmartMoneySnapshot,
 } from '../lib/smartMoneyEngine';
+import {
+  buildBestOptionsTrades,
+  clearPredictions,
+  deletePrediction,
+  evaluatePredictions,
+  loadPredictions,
+  logFuturesPrediction,
+  logOptionsPrediction,
+  type LiveOptionsTrade,
+  type PredictionRecord,
+} from '../lib/optionsPredictions';
 import { MarketStoryPanel } from '../components/smartMoney/MarketStoryPanel';
 import { OiWallsChart } from '../components/smartMoney/OiWallsChart';
 import { AlertsTable } from '../components/smartMoney/AlertsTable';
 import { FuturesTradeCards } from '../components/smartMoney/FuturesTradeCards';
 import { FuturesBacktestTable } from '../components/smartMoney/FuturesBacktestTable';
 import { GreeksPlaybook } from '../components/smartMoney/GreeksPlaybook';
+import { BestOptionsTradesPanel } from '../components/smartMoney/BestOptionsTradesPanel';
+import { PredictionResultsPanel } from '../components/smartMoney/PredictionResultsPanel';
 
 export interface SmartMoneyPageProps {
   initialAsset?: SmartMoneyAsset;
 }
 
-type SmartTab = 'overview' | 'spikes' | 'futures' | 'greeks';
+type SmartTab = 'overview' | 'spikes' | 'futures' | 'options' | 'greeks';
 
 const fmtPx = (v: number) =>
   '$' +
@@ -45,6 +59,11 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
   const [tab, setTab] = useState<SmartTab>('overview');
   const [autoRefreshSec, setAutoRefreshSec] = useState<0 | 15 | 30 | 60>(0);
   const [snapshot, setSnapshot] = useState<SmartMoneySnapshot | null>(null);
+  const [bestTrades, setBestTrades] = useState<LiveOptionsTrade[]>([]);
+  const [optQty, setOptQty] = useState<number>(100);
+  const [loadingOpts, setLoadingOpts] = useState(false);
+  const [predictions, setPredictions] = useState<PredictionRecord[]>(() => loadPredictions());
+  const [loggedIds, setLoggedIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +78,17 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
     try {
       const snap = await fetchSmartMoneySnapshot(target, ctrl.signal);
       setSnapshot(snap);
+      // Auto-evaluate open forward predictions on every live scan
+      setPredictions(evaluatePredictions(target, snap.summary.spot));
+      setLoadingOpts(true);
+      try {
+        const trades = await buildBestOptionsTrades(snap, optQty, ctrl.signal);
+        setBestTrades(trades);
+      } catch {
+        setBestTrades([]);
+      } finally {
+        setLoadingOpts(false);
+      }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         setError(err instanceof Error ? err.message : 'Failed to scan Delta India live data');
@@ -66,7 +96,7 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [optQty]);
 
   useEffect(() => {
     void scanLive(asset);
@@ -253,6 +283,11 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
               label: `Futures Trades & Backtests${snapshot ? ` (${snapshot.tradeIdeas.length})` : ''}`,
               icon: TrendingUp,
             },
+            {
+              id: 'options',
+              label: `Best Options & Predictions (${bestTrades.length})`,
+              icon: Sparkles,
+            },
             { id: 'greeks', label: 'Greeks & OI Playbook', icon: BookOpen },
           ] as const
         ).map(({ id, label, icon: Icon }) => (
@@ -286,6 +321,30 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
             scenarios={snapshot.futuresScenarios}
             asset={asset}
           />
+
+          {bestTrades.length > 0 && (
+            <div className="desk-card flex flex-col gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Best Live {asset} Options Trade Right Now
+                </div>
+                <div className="mt-1 font-display text-base font-semibold text-white">
+                  {bestTrades[0].name}{' '}
+                  <span className="font-mono-num text-xs font-normal text-slate-400">
+                    ({bestTrades[0].expiry} · POP {bestTrades[0].popPct.toFixed(0)}% · TP +$
+                    {bestTrades[0].tpUsd.toFixed(2)} / SL -${Math.abs(bestTrades[0].slUsd).toFixed(2)})
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setTab('options')}
+                className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              >
+                Open Best Options &amp; Predictions →
+              </button>
+            </div>
+          )}
 
           <div>
             <div className="mb-2 flex items-center justify-between px-1">
@@ -345,6 +404,61 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
         <div className="space-y-5">
           <FuturesTradeCards ideas={snapshot.tradeIdeas} backtests={snapshot.backtests} />
           <FuturesBacktestTable backtests={snapshot.backtests} asset={asset} />
+        </div>
+      )}
+
+      {snapshot && tab === 'options' && (
+        <div className="space-y-6">
+          <BestOptionsTradesPanel
+            trades={bestTrades}
+            loading={loadingOpts}
+            qtyContracts={optQty}
+            onQtyChange={(q) => {
+              setOptQty(q);
+              void (async () => {
+                setLoadingOpts(true);
+                try {
+                  setBestTrades(await buildBestOptionsTrades(snapshot, q));
+                } finally {
+                  setLoadingOpts(false);
+                }
+              })();
+            }}
+            loggedIds={loggedIds}
+            asset={asset}
+            onLogTrade={(trade) => {
+              logOptionsPrediction(trade, snapshot.summary.spot, asset);
+              setPredictions(loadPredictions());
+              setLoggedIds((prev) => new Set(prev).add(trade.id));
+            }}
+          />
+
+          <PredictionResultsPanel
+            records={predictions}
+            activeAsset={asset}
+            onLogAllCurrent={() => {
+              for (const t of bestTrades) {
+                logOptionsPrediction(t, snapshot.summary.spot, asset);
+                setLoggedIds((prev) => new Set(prev).add(t.id));
+              }
+              for (const f of snapshot.tradeIdeas.slice(0, 2)) {
+                logFuturesPrediction(f, snapshot.summary.spot, asset);
+              }
+              setPredictions(loadPredictions());
+            }}
+            onEvaluateLive={() => {
+              void scanLive(asset);
+            }}
+            onDelete={(id) => {
+              deletePrediction(id);
+              setPredictions(loadPredictions());
+            }}
+            onClear={() => {
+              clearPredictions();
+              setPredictions(loadPredictions());
+              setLoggedIds(new Set());
+            }}
+          />
         </div>
       )}
 
