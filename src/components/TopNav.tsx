@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, History, LayoutGrid, LineChart, RefreshCw, Timer, Waves } from 'lucide-react';
+import { BookOpen, FlaskConical, History, Layers, LayoutGrid, LineChart, Radar, RefreshCw, Timer, Waves } from 'lucide-react';
 import { AssetSymbol, GexAnalysis, RoutePage } from '../types';
 import { ASSET_ORDER, ASSETS, fmtPrice, fmtTimeShort } from '../lib/format';
 
@@ -150,6 +150,47 @@ export const TopNav: React.FC<Props> = ({
             >
               <Waves className="h-3.5 w-3.5 text-emerald-400" />
               <span className="hidden sm:inline">Orderflow</span>
+            </button>
+
+            <span className="mx-0.5 hidden h-5 w-px bg-white/10 sm:inline-block" aria-hidden="true" />
+
+            <button
+              onClick={() => onNavigate('options-lab')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                route === 'options-lab'
+                  ? 'border-violet-400/60 bg-violet-500/20 text-violet-200 shadow'
+                  : 'border-white/10 bg-black/35 text-slate-300 hover:border-violet-500/40 hover:text-violet-200'
+              }`}
+              title="Open Live Options Backtest Workbench (BTC / XAUT / ETH)"
+            >
+              <FlaskConical className="h-3.5 w-3.5 text-violet-400" />
+              <span className="hidden sm:inline">Options Lab</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('strategy-library')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                route === 'strategy-library'
+                  ? 'border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-200 shadow'
+                  : 'border-white/10 bg-black/35 text-slate-300 hover:border-fuchsia-500/40 hover:text-fuchsia-200'
+              }`}
+              title="Browse 27 Options Strategies & One-Click Send to Options Lab"
+            >
+              <Layers className="h-3.5 w-3.5 text-fuchsia-400" />
+              <span className="hidden sm:inline">Strategy Library</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('smart-money')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                route === 'smart-money'
+                  ? 'border-teal-400/60 bg-teal-500/20 text-teal-200 shadow'
+                  : 'border-white/10 bg-black/35 text-slate-300 hover:border-teal-500/40 hover:text-teal-200'
+              }`}
+              title="Open Smart Money OI Tracker, Sudden Spikes, Futures Signals & Greeks Playbook"
+            >
+              <Radar className="h-3.5 w-3.5 text-teal-400" />
+              <span className="hidden sm:inline">Smart Money</span>
             </button>
           </div>
         </div>

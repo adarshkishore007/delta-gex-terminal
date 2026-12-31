@@ -40,6 +40,13 @@ import { XautDeskPage } from './pages/XautDeskPage';
 import { PrimarySetupsPage } from './pages/PrimarySetupsPage';
 import { BacktestPage } from './pages/BacktestPage';
 import { OrderflowPage } from './pages/OrderflowPage';
+import { OptionsLabPage, type OptionsLabPreset } from './pages/OptionsLabPage';
+import { StrategyLibraryPage } from './pages/StrategyLibraryPage';
+import { SmartMoneyPage } from './pages/SmartMoneyPage';
+import type { ExpiryDte } from './lib/optionsLabEngine';
+import type { StrategyId } from './lib/optionsStrategyCatalog';
+
+const VALID_EXPIRIES = new Set<number>([1, 2, 3, 7, 14, 30]);
 
 function parseHashRoute(): RoutePage {
   const h = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
@@ -49,7 +56,10 @@ function parseHashRoute(): RoutePage {
     h === 'xaut' ||
     h === 'setups' ||
     h === 'backtest' ||
-    h === 'orderflow'
+    h === 'orderflow' ||
+    h === 'options-lab' ||
+    h === 'strategy-library' ||
+    h === 'smart-money'
   ) {
     return h;
   }
@@ -69,6 +79,8 @@ export function App() {
   const [setupsInitialAsset, setSetupsInitialAsset] = useState<'ALL' | AssetSymbol>('ALL');
   const [setupsInitialTab, setSetupsInitialTab] = useState<'live' | 'historic'>('live');
   const [backtestInitialAsset, setBacktestInitialAsset] = useState<AssetSymbol>('BTC');
+  const [optionsLabPreset, setOptionsLabPreset] = useState<OptionsLabPreset | null>(null);
+  const presetNonceRef = useRef(0);
 
   // 1-Year historical 4h candles for backtest & session timing
   const [yearCandles, setYearCandles] = useState<Partial<Record<AssetSymbol, CandlePoint[]>>>({});
@@ -354,6 +366,24 @@ export function App() {
     [navigate]
   );
 
+  const handleSelectStrategyFromLibrary = useCallback(
+    (strategyId: StrategyId, preferredAsset?: AssetSymbol, preferredExpiry?: number) => {
+      presetNonceRef.current += 1;
+      const expiryDte =
+        preferredExpiry != null && VALID_EXPIRIES.has(preferredExpiry)
+          ? (preferredExpiry as ExpiryDte)
+          : undefined;
+      setOptionsLabPreset({
+        strategyId,
+        asset: preferredAsset,
+        expiryDte,
+        nonce: presetNonceRef.current,
+      });
+      navigate('options-lab');
+    },
+    [navigate]
+  );
+
   const activeAsset: AssetSymbol | null =
     route === 'btc' ? 'BTC' : route === 'eth' ? 'ETH' : route === 'xaut' ? 'XAUT' : null;
   const activeBundle = activeAsset ? bundles[activeAsset] : bundles.BTC || bundles.ETH || bundles.XAUT;
@@ -536,6 +566,19 @@ export function App() {
             onReloadYear={loadYearHistory}
           />
         )}
+
+        {route === 'options-lab' && (
+          <OptionsLabPage
+            initialPreset={optionsLabPreset}
+            onOpenLibrary={() => navigate('strategy-library')}
+          />
+        )}
+
+        {route === 'strategy-library' && (
+          <StrategyLibraryPage onSelectStrategy={handleSelectStrategyFromLibrary} />
+        )}
+
+        {route === 'smart-money' && <SmartMoneyPage />}
       </main>
 
       <footer className="border-t border-white/10 bg-[#06090D] px-4 py-3 text-[11px] text-slate-500 sm:px-6">
