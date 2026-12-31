@@ -7,12 +7,17 @@ import {
   RefreshCw,
   Sparkles,
   TrendingUp,
+  Users,
 } from 'lucide-react';
 import {
   fetchSmartMoneySnapshot,
   type SmartMoneyAsset,
   type SmartMoneySnapshot,
 } from '../lib/smartMoneyEngine';
+import {
+  fetchBigPlayersReport,
+  type BigPlayersReport,
+} from '../lib/bigPlayersEngine';
 import {
   buildBestOptionsTrades,
   clearPredictions,
@@ -32,12 +37,13 @@ import { FuturesBacktestTable } from '../components/smartMoney/FuturesBacktestTa
 import { GreeksPlaybook } from '../components/smartMoney/GreeksPlaybook';
 import { BestOptionsTradesPanel } from '../components/smartMoney/BestOptionsTradesPanel';
 import { PredictionResultsPanel } from '../components/smartMoney/PredictionResultsPanel';
+import { BigPlayersPanel } from '../components/smartMoney/BigPlayersPanel';
 
 export interface SmartMoneyPageProps {
   initialAsset?: SmartMoneyAsset;
 }
 
-type SmartTab = 'overview' | 'spikes' | 'futures' | 'options' | 'greeks';
+type SmartTab = 'overview' | 'bigplayers' | 'spikes' | 'futures' | 'options' | 'greeks';
 
 const fmtPx = (v: number) =>
   '$' +
@@ -59,6 +65,8 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
   const [tab, setTab] = useState<SmartTab>('overview');
   const [autoRefreshSec, setAutoRefreshSec] = useState<0 | 15 | 30 | 60>(0);
   const [snapshot, setSnapshot] = useState<SmartMoneySnapshot | null>(null);
+  const [bigPlayers, setBigPlayers] = useState<BigPlayersReport | null>(null);
+  const [loadingBig, setLoadingBig] = useState(false);
   const [bestTrades, setBestTrades] = useState<LiveOptionsTrade[]>([]);
   const [optQty, setOptQty] = useState<number>(100);
   const [loadingOpts, setLoadingOpts] = useState(false);
@@ -81,13 +89,17 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
       // Auto-evaluate open forward predictions on every live scan
       setPredictions(evaluatePredictions(target, snap.summary.spot));
       setLoadingOpts(true);
+      setLoadingBig(true);
       try {
-        const trades = await buildBestOptionsTrades(snap, optQty, ctrl.signal);
+        const [trades, bp] = await Promise.all([
+          buildBestOptionsTrades(snap, optQty, ctrl.signal).catch(() => []),
+          fetchBigPlayersReport(target, snap, ctrl.signal).catch(() => null),
+        ]);
         setBestTrades(trades);
-      } catch {
-        setBestTrades([]);
+        setBigPlayers(bp);
       } finally {
         setLoadingOpts(false);
+        setLoadingBig(false);
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -273,6 +285,7 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
         {(
           [
             { id: 'overview', label: 'Overview & Market Story', icon: Compass },
+            { id: 'bigplayers', label: 'Big Players (Opt + Fut)', icon: Users },
             {
               id: 'spikes',
               label: `Sudden Spikes & Big Money OI${snapshot ? ` (${snapshot.alerts.length})` : ''}`,
@@ -321,6 +334,33 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
             scenarios={snapshot.futuresScenarios}
             asset={asset}
           />
+
+          {bigPlayers && (
+            <div className="desk-card flex flex-col gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                  <Users className="h-3.5 w-3.5" />
+                  Big Players Right Now (Options + Futures) — {bigPlayers.verdict.stance.replace('_', ' ')}
+                </div>
+                <div className="font-display text-sm font-semibold text-white">
+                  {bigPlayers.verdict.headline}
+                </div>
+                <div className="font-mono-num text-[11px] text-slate-400">
+                  Options OI {fmtCompact(bigPlayers.optionsSummary.totalOiUsd)} · Perp OI{' '}
+                  {fmtCompact(bigPlayers.futures.oiUsd)} · Whale Buy{' '}
+                  {bigPlayers.futures.whaleBuyPct.toFixed(0)}% · Funding{' '}
+                  {bigPlayers.futures.fundingRatePct >= 0 ? '+' : ''}
+                  {bigPlayers.futures.fundingRatePct.toFixed(4)}%
+                </div>
+              </div>
+              <button
+                onClick={() => setTab('bigplayers')}
+                className="shrink-0 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              >
+                Open Big Players →
+              </button>
+            </div>
+          )}
 
           {bestTrades.length > 0 && (
             <div className="desk-card flex flex-col gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -384,6 +424,10 @@ export const SmartMoneyPage: React.FC<SmartMoneyPageProps> = ({ initialAsset = '
             />
           </div>
         </div>
+      )}
+
+      {snapshot && tab === 'bigplayers' && (
+        <BigPlayersPanel report={bigPlayers} loading={loadingBig} asset={asset} />
       )}
 
       {snapshot && tab === 'spikes' && (
