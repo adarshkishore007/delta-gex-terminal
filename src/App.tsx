@@ -44,10 +44,12 @@ import { OptionsLabPage, type OptionsLabPreset } from './pages/OptionsLabPage';
 import { StrategyLibraryPage } from './pages/StrategyLibraryPage';
 import { SmartMoneyPage } from './pages/SmartMoneyPage';
 import { ConfluenceBuilderPage } from './pages/ConfluenceBuilderPage';
-import type { BuilderLeg } from './lib/confluenceEngine';
+import { TradeHubPage } from './pages/TradeHubPage';
+import { fetchLiveBuilderChain, type BuilderLeg } from './lib/confluenceEngine';
+import { matchCatalogStrategyToLiveLegs } from './lib/tradeHubEngine';
 import type { SmartMoneyAsset } from './lib/smartMoneyEngine';
 import type { ExpiryDte } from './lib/optionsLabEngine';
-import type { StrategyId } from './lib/optionsStrategyCatalog';
+import { STRATEGY_BY_ID, type StrategyId } from './lib/optionsStrategyCatalog';
 
 const VALID_EXPIRIES = new Set<number>([1, 2, 3, 7, 14, 30]);
 
@@ -63,7 +65,8 @@ function parseHashRoute(): RoutePage {
     h === 'options-lab' ||
     h === 'strategy-library' ||
     h === 'smart-money' ||
-    h === 'confluence'
+    h === 'confluence' ||
+    h === 'trade-hub'
   ) {
     return h;
   }
@@ -412,6 +415,39 @@ export function App() {
     [navigate]
   );
 
+  const handleOpenInBuilder = useCallback(
+    (asset: SmartMoneyAsset, legs: BuilderLeg[]) => {
+      presetNonceRef.current += 1;
+      setBuilderPreset({ asset, legs, nonce: presetNonceRef.current });
+      navigate('confluence');
+    },
+    [navigate]
+  );
+
+  const handleOpenCatalogInBuilder = useCallback(
+    async (strategyId: StrategyId, preferredAsset?: SmartMoneyAsset) => {
+      const asset: SmartMoneyAsset = preferredAsset ?? 'BTC';
+      const strategy = STRATEGY_BY_ID[strategyId];
+      if (!strategy) return;
+      showToast(`Loading live ${asset} chain for ${strategy.shortName}…`);
+      try {
+        const chain = await fetchLiveBuilderChain(asset);
+        const legs = matchCatalogStrategyToLiveLegs(strategy, chain);
+        if (!legs.length) {
+          showToast(`No live ${asset} option legs matched ${strategy.shortName}.`);
+          return;
+        }
+        presetNonceRef.current += 1;
+        setBuilderPreset({ asset, legs, nonce: presetNonceRef.current });
+        navigate('confluence');
+        showToast(`Loaded ${strategy.shortName} (${legs.length} live legs) in Strategy Builder!`);
+      } catch (err) {
+        setError(`${asset} builder chain: ${(err as Error).message || 'Failed to load live options'}`);
+      }
+    },
+    [navigate, showToast]
+  );
+
   const activeAsset: AssetSymbol | null =
     route === 'btc' ? 'BTC' : route === 'eth' ? 'ETH' : route === 'xaut' ? 'XAUT' : null;
   const activeBundle = activeAsset ? bundles[activeAsset] : bundles.BTC || bundles.ETH || bundles.XAUT;
@@ -603,17 +639,14 @@ export function App() {
         )}
 
         {route === 'strategy-library' && (
-          <StrategyLibraryPage onSelectStrategy={handleSelectStrategyFromLibrary} />
+          <StrategyLibraryPage
+            onSelectStrategy={handleSelectStrategyFromLibrary}
+            onOpenInBuilder={handleOpenCatalogInBuilder}
+          />
         )}
 
         {route === 'smart-money' && (
-          <SmartMoneyPage
-            onOpenInBuilder={(asset, legs) => {
-              presetNonceRef.current += 1;
-              setBuilderPreset({ asset, legs, nonce: presetNonceRef.current });
-              navigate('confluence');
-            }}
-          />
+          <SmartMoneyPage onOpenInBuilder={handleOpenInBuilder} />
         )}
 
         {route === 'confluence' && (
@@ -623,6 +656,10 @@ export function App() {
             initialTab={builderPreset ? 'builder' : 'confluence'}
             nonce={builderPreset?.nonce}
           />
+        )}
+
+        {route === 'trade-hub' && (
+          <TradeHubPage onOpenInBuilder={handleOpenInBuilder} />
         )}
       </main>
 

@@ -10,7 +10,8 @@ export type RoutePage =
   | 'options-lab'
   | 'strategy-library'
   | 'smart-money'
-  | 'confluence';
+  | 'confluence'
+  | 'trade-hub';
 export type GexWeightMode = 'oi' | 'volume';
 export type DealerMode = 'standard' | 'inverted';
 export type CandleResolution = '1m' | '5m' | '15m' | '30m' | '1h' | '4h';

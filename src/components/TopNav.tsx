@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, FlaskConical, GitMerge, History, Layers, LayoutGrid, LineChart, Radar, RefreshCw, Timer, Waves } from 'lucide-react';
+import { BookOpen, Briefcase, FlaskConical, GitMerge, History, Layers, LayoutGrid, LineChart, Radar, RefreshCw, Timer, Waves } from 'lucide-react';
 import { AssetSymbol, GexAnalysis, RoutePage } from '../types';
 import { ASSET_ORDER, ASSETS, fmtPrice, fmtTimeShort } from '../lib/format';
 
@@ -204,6 +204,19 @@ export const TopNav: React.FC<Props> = ({
             >
               <GitMerge className="h-3.5 w-3.5 text-sky-400" />
               <span className="hidden sm:inline">GEX + Builder</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('trade-hub')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                route === 'trade-hub'
+                  ? 'border-lime-400/60 bg-lime-500/20 text-lime-200 shadow'
+                  : 'border-white/10 bg-black/35 text-slate-300 hover:border-lime-500/40 hover:text-lime-200'
+              }`}
+              title="Open Paper Trade Hub — Place Recommended Options & Futures Trades, Live MTM PnL"
+            >
+              <Briefcase className="h-3.5 w-3.5 text-lime-400" />
+              <span className="hidden sm:inline">Trade Hub</span>
             </button>
           </div>
         </div>
